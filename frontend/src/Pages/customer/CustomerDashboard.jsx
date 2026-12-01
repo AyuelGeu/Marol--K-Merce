@@ -4,6 +4,7 @@ import axios from 'axios';
 import '../vendor/RoleDashboard.css';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+const ORDER_CANCELLATION_WINDOW_MS = 5 * 60 * 1000;
 
 export default function CustomerDashboard() {
   const [user] = useState(() => {
@@ -18,6 +19,7 @@ export default function CustomerDashboard() {
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [cancellingOrderId, setCancellingOrderId] = useState('');
   const [orderActionError, setOrderActionError] = useState('');
+  const [currentTime, setCurrentTime] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const isOrdersPage = location.pathname === '/customer/orders';
@@ -29,6 +31,17 @@ export default function CustomerDashboard() {
   const profilePictureUrl = user.profilePicture
     ? new URL(user.profilePicture, BACKEND_URL).toString()
     : '';
+
+  useEffect(() => {
+    if (!isOrdersPage) return undefined;
+
+    const initialUpdateId = window.setTimeout(() => setCurrentTime(Date.now()), 0);
+    const intervalId = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => {
+      window.clearTimeout(initialUpdateId);
+      window.clearInterval(intervalId);
+    };
+  }, [isOrdersPage]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -758,6 +771,7 @@ export default function CustomerDashboard() {
           <Link className={`workspace-nav-link${isOrdersPage ? ' is-active' : ''}`} to="/customer/orders"><span>▤</span>My orders</Link>
           <Link className="workspace-nav-link" to="/customer/dashboard#profile"><span>♙</span>Profile</Link>
           <Link className="workspace-nav-link" to="/customer/dashboard#security"><span>⌑</span>Security</Link>
+          <Link className="workspace-nav-link" to="/marketplace"><span>◇</span>Marketplace</Link>
         </nav>
         <div className="workspace-sidebar-bottom">
           <div className="workspace-secure-card"><span className="workspace-live-dot" /><div><strong>Customer account</strong><small>Your personal marketplace space</small></div></div>
@@ -863,7 +877,9 @@ export default function CustomerDashboard() {
                         className="customer-order-cancel"
                         type="button"
                         onClick={() => cancelOrder(order._id)}
-                        disabled={Boolean(cancellingOrderId)}
+                        disabled={!currentTime || Boolean(cancellingOrderId) || (
+                          new Date(order.createdAt).getTime() + ORDER_CANCELLATION_WINDOW_MS <= currentTime
+                        )}
                       >
                         {cancellingOrderId === order._id ? 'Cancelling…' : 'Cancel order'}
                       </button>
@@ -873,7 +889,6 @@ export default function CustomerDashboard() {
                     )}
                   </article>
                 ))}
-                <Link className="customer-orders-shop-link" to="/marketplace">Continue shopping</Link>
               </div>
             )}
           </section>}

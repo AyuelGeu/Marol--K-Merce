@@ -6,7 +6,20 @@ const Payment = require('../models/Payment');
 const createPaidOrder = require('../utils/createPaidOrder');
 const { reserveForPayment, releaseForFailedPayment } = require('../utils/productInventory');
 const { sendPaymentReceiptEmail } = require('../utils/sendEmail');
-const buildAuthenticatedCallbackUrl = require('../utils/mpesaCallback');
+
+const buildAuthenticatedCallbackUrl = (baseUrl, token) => {
+  if (typeof token !== 'string' || Buffer.byteLength(token, 'utf8') < 32) {
+    throw new Error('MPESA_CALLBACK_TOKEN must be at least 32 characters.');
+  }
+
+  const callbackUrl = new URL(baseUrl);
+  if (callbackUrl.protocol !== 'https:') {
+    throw new Error('MPESA_CALLBACK_URL must use HTTPS.');
+  }
+
+  callbackUrl.pathname = `${callbackUrl.pathname.replace(/\/+$/, '')}/${token}`;
+  return callbackUrl.toString();
+};
 
 const normalizePhone = (value) => {
   const digits = String(value || '').replace(/\D/g, '');

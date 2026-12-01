@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Login from '../Auth/Login';
 import Register from '../Auth/Register';
+import MarketplaceChatbot from '../components/MarketplaceChatbot';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 
@@ -12,6 +13,7 @@ const BANNERS = [
 ];
 
 export default function LandingPage() {
+  const navigate = useNavigate();
   // --- INTERACTIVE STATES ---
   const [activeBanner, setActiveBanner] = useState(0);
   const [cartItems, setCartItems] = useState([]);
@@ -24,6 +26,9 @@ export default function LandingPage() {
   const [products, setProducts] = useState([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [productsError, setProductsError] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState('All Categories');
   
   const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
   const cartTotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
@@ -65,6 +70,25 @@ export default function LandingPage() {
 
     return categoryItems;
   }, [products]);
+  const isProductSearchActive = Boolean(searchQuery) || searchCategory !== 'All Categories';
+  const displayedProducts = useMemo(() => {
+    if (!isProductSearchActive) return randomFeaturedProducts;
+
+    const queryWords = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    return products.filter((product) => {
+      const productCategory = String(product.category || '').trim().toLowerCase();
+      const matchesCategory = searchCategory === 'All Categories' ||
+        productCategory === searchCategory.trim().toLowerCase();
+      const searchableText = [
+        product.name,
+        product.description,
+        product.category,
+        product.storeName
+      ].filter(Boolean).join(' ').toLowerCase();
+
+      return matchesCategory && queryWords.every((word) => searchableText.includes(word));
+    });
+  }, [isProductSearchActive, products, randomFeaturedProducts, searchCategory, searchQuery]);
 
   const toggleFaqs = (event) => {
     event.preventDefault();
@@ -76,6 +100,12 @@ export default function LandingPage() {
         document.getElementById('landing-faqs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
+  };
+
+  const handleProductSearch = (event) => {
+    event.preventDefault();
+    setSearchQuery(searchInput.trim());
+    document.getElementById('landing-products')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -137,6 +167,11 @@ export default function LandingPage() {
         ? { ...item, quantity: item.quantity + amount }
         : item)
       .filter((item) => item.quantity > 0));
+  };
+
+  const proceedToCheckout = () => {
+    localStorage.setItem('marketplace_cart', JSON.stringify(cartItems));
+    navigate('/login', { state: { returnTo: '/marketplace' } });
   };
 
   const toggleWishlist = (id) => {
@@ -1275,8 +1310,13 @@ export default function LandingPage() {
             <span style={styles.logoText}>K-Merce</span>
           </div>
 
-          <div style={styles.searchContainer}>
-            <select style={styles.searchCategory}>
+          <form onSubmit={handleProductSearch} role="search" style={styles.searchContainer}>
+            <select
+              style={styles.searchCategory}
+              value={searchCategory}
+              onChange={(event) => setSearchCategory(event.target.value)}
+              aria-label="Filter products by category"
+            >
               <option>All Categories</option>
               <option>Electronics</option>
               <option>Fashion</option>
@@ -1293,9 +1333,16 @@ export default function LandingPage() {
               type="text" 
               placeholder="Discover products from independent stores..."
               style={styles.searchInput}
+              value={searchInput}
+              onChange={(event) => {
+                const value = event.target.value;
+                setSearchInput(value);
+                if (!value.trim()) setSearchQuery('');
+              }}
+              aria-label="Search products"
             />
-            <button style={styles.searchBtn}>🔍</button>
-          </div>
+            <button type="submit" style={styles.searchBtn} aria-label="Search">🔍</button>
+          </form>
 
           <div style={styles.userActions}>
             <Link
@@ -1385,7 +1432,7 @@ export default function LandingPage() {
         </section>
 
         {/* 5. MARKETPLACE OVERVIEW */}
-        <main style={styles.mainContent}>
+        <main id="landing-products" style={styles.mainContent}>
           <div style={styles.sectionHeader}>
             <div style={styles.headerGlassBox}>
               <h2 style={styles.sectionTitle}>Explore the marketplace</h2>
@@ -1400,7 +1447,9 @@ export default function LandingPage() {
               <p role="alert">{productsError}</p>
             ) : products.length === 0 ? (
               <p>No products are currently listed by approved vendors.</p>
-            ) : randomFeaturedProducts.map((prod) => (
+            ) : displayedProducts.length === 0 ? (
+              <p role="status">No products match your search.</p>
+            ) : displayedProducts.map((prod) => (
               <div key={prod.id} style={styles.productCard}>
                 <div style={{ ...styles.productImage, backgroundColor: '#f1f5f9' }}>
                   {prod.imageUrl && (
@@ -1678,8 +1727,8 @@ export default function LandingPage() {
                 </div>
                 <footer className="landing-cart-footer">
                   <div><span>Preview total</span><strong>KSh {cartTotal.toLocaleString()}</strong></div>
-                  <p>Visit the live marketplace to place an order and continue to M-Pesa checkout.</p>
-                  <button type="button" onClick={() => setIsCartOpen(false)}>Continue shopping</button>
+                  <p>Log in to continue to M-Pesa checkout.</p>
+                  <button type="button" onClick={proceedToCheckout}>Pay</button>
                 </footer>
               </>
             )}
@@ -1688,6 +1737,7 @@ export default function LandingPage() {
       )}
       {isLoginOpen && <Login isModal onClose={() => setIsLoginOpen(false)} />}
       {isRegisterOpen && <Register isModal onClose={() => setIsRegisterOpen(false)} />}
+      <MarketplaceChatbot />
     </>
   );
 }

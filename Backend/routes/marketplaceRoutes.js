@@ -14,6 +14,7 @@ const getValidatedProductFields = require('../utils/productValidation');
 
 const router = express.Router();
 const uploadsDirectory = path.join(__dirname, '..', 'uploads');
+const ORDER_CANCELLATION_WINDOW_MS = 5 * 60 * 1000;
 
 const getAdminSettingsData = async (settings) => {
     const now = new Date();
@@ -555,11 +556,13 @@ router.put('/orders/:orderId/cancel', protect, authorize('customer'), async (req
     }
 
     try {
+        const cancellationCutoff = new Date(Date.now() - ORDER_CANCELLATION_WINDOW_MS);
         const order = await Order.findOneAndUpdate(
             {
                 _id: req.params.orderId,
                 customer: req.user._id,
-                status: 'pending'
+                status: 'pending',
+                createdAt: { $gt: cancellationCutoff }
             },
             { $set: { status: 'cancelled' } },
             { returnDocument: 'after', runValidators: true }
@@ -572,16 +575,19 @@ router.put('/orders/:orderId/cancel', protect, authorize('customer'), async (req
         const existingOrder = await Order.findOne({
             _id: req.params.orderId,
             customer: req.user._id
-        }).select('status');
+        }).select('status createdAt');
         if (!existingOrder) {
             return res.status(404).json({ message: 'Order not found.' });
         }
 
-        return res.status(409).json({
-            message: existingOrder.status === 'cancelled'
-                ? 'This order has already been cancelled.'
-                : 'Only pending orders can be cancelled.'
-        });
+        let message = 'Only pending orders can be cancelled.';
+        if (existingOrder.status === 'cancelled') {
+            message = 'This order has already been cancelled.';
+        } else if (existingOrder.status === 'pending' && existingOrder.createdAt <= cancellationCutoff) {
+            message = 'The 5-minute cancellation window has expired.';
+        }
+
+        return res.status(409).json({ message });
     } catch (error) {
         console.error('Customer order cancellation error:', error);
         return res.status(500).json({ message: 'Unable to cancel this order.' });

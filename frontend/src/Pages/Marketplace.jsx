@@ -268,7 +268,7 @@ export default function Marketplace() {
           <img src="/brand-logo.svg" alt="K-Merce" />
         </Link>
         <nav aria-label="Marketplace navigation">
-          <Link to="/login">My orders</Link>
+          <Link to="/customer/orders">My orders</Link>
           {user.role === 'vendor' && <Link to="/vendor/dashboard#products">Seller workspace</Link>}
           {!isLoggedIn && (
             <div className="marketplace-auth-actions">

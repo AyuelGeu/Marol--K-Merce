@@ -2,14 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
+  Cell,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
+  Tooltip
 } from 'recharts';
 import './AdminDashboard.css';
 import MarketplaceChatbot from '../../components/MarketplaceChatbot';
@@ -459,7 +457,7 @@ export default function AdminDashboard() {
       if (!stores.has(entry.storeId)) {
         stores.set(entry.storeId, {
           id: entry.storeId,
-          name: `${entry.storeName || 'Store'} · ${entry.vendorName || 'Vendor'}`
+          name: entry.storeName || 'Store'
         });
       }
     });
@@ -470,7 +468,13 @@ export default function AdminDashboard() {
       if (row) row[entry.storeId] = (row[entry.storeId] || 0) + Number(entry.amount || 0);
     });
 
-    return { stores: [...stores.values()], rows };
+    const chartStores = [...stores.values()];
+    const pieData = chartStores.map((store) => ({
+      name: store.name,
+      value: rows.reduce((total, row) => total + Number(row[store.id] || 0), 0)
+    }));
+
+    return { stores: chartStores, rows, pieData };
   }, [salesTrend]);
 
   const directoryUsers = useMemo(
@@ -779,38 +783,34 @@ export default function AdminDashboard() {
                 <p className="admin-sales-chart-message">No paid sales have been recorded in the past 30 days.</p>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={salesTrendChart.rows} margin={{ top: 12, right: 20, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#344054" strokeDasharray="3 5" vertical={false} />
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fill: '#9eabc0', fontSize: 11 }}
-                      axisLine={{ stroke: '#344054' }}
-                      tickLine={false}
-                      minTickGap={24}
-                    />
-                    <YAxis
-                      tick={{ fill: '#9eabc0', fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={76}
-                      tickFormatter={(value) => `KSh ${Number(value).toLocaleString()}`}
-                    />
+                  <PieChart>
                     <Tooltip
                       contentStyle={{ background: '#171e2b', border: '1px solid #344054', borderRadius: 10 }}
                       labelStyle={{ color: '#e8edf5' }}
                       formatter={(value, name) => [`KSh ${Number(value).toLocaleString()}`, name]}
                     />
-                    <Legend />
-                    {salesTrendChart.stores.map((store, index) => (
-                      <Bar
-                        key={store.id}
-                        dataKey={store.id}
-                        name={store.name}
-                        fill={salesTrendColors[index % salesTrendColors.length]}
-                        radius={[4, 4, 0, 0]}
-                      />
-                    ))}
-                  </BarChart>
+                    <Legend
+                      layout="vertical"
+                      align="right"
+                      verticalAlign="middle"
+                      formatter={(value) => value}
+                    />
+                    <Pie
+                      data={salesTrendChart.pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius="70%"
+                    >
+                      {salesTrendChart.pieData.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={salesTrendColors[index % salesTrendColors.length]}
+                        />
+                      ))}
+                    </Pie>
+                  </PieChart>
                 </ResponsiveContainer>
               )}
             </div>
