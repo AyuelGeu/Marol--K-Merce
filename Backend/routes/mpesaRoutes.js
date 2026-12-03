@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { stkPush, stkCallback, paymentStatus } = require('../controllers/mpesaController');
+const { stkPush, stkCallback, paymentStatus } = require('../controllers/MpesaController');
 const generateToken = require('../middleware/mpesaMiddleware');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { tokensMatch } = require('../utils/security');
