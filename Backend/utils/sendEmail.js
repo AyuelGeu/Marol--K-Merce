@@ -1,12 +1,14 @@
-const nodemailer = require('nodemailer');
+const fs = require('fs');
 const path = require('path');
 
 const brandLogoPath = path.join(__dirname, '..', '..', 'frontend', 'public', 'brand-logo.svg');
-const brandLogoAttachments = () => [{
-  filename: 'brand-logo.svg',
-  path: brandLogoPath,
-  cid: 'kmerce-brand-logo'
-}];
+const brandLogoAttachments = () => {
+  if (!fs.existsSync(brandLogoPath)) return [];
+  return [{
+    name: 'brand-logo.svg',
+    content: fs.readFileSync(brandLogoPath).toString('base64')
+  }];
+};
 const emailBrandHeader = '<div style="text-align:center;margin:0 0 8px">' +
   '<img src="cid:kmerce-brand-logo" alt="K-Merce" width="96" ' +
   'style="display:inline-block;width:96px;height:auto;border-radius:16px;box-shadow:0 8px 24px rgba(29,78,216,0.15)"></div>';
@@ -24,17 +26,58 @@ const emailWrapper = (content) => `
   </div>`;
 
 console.log("EMAIL_USER:", process.env.EMAIL_USER);
-console.log("EMAIL_APP_PASS:", process.env.EMAIL_APP_PASS ? "Loaded" : "MISSING!");
-const transporter = nodemailer.createTransport({
-  service: process.env.EMAIL_SERVICE || 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER, 
-    pass: process.env.EMAIL_APP_PASS,
-  },
-  tls: {
-    rejectUnauthorized: false
+console.log("BREVO_API_KEY:", process.env.BREVO_API_KEY ? "Loaded" : "MISSING!");
+
+const parseFromHeader = (fromHeader) => {
+  const match = String(fromHeader || '').match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim() || undefined,
+      email: match[2].trim()
+    };
   }
-});
+  return {
+    email: String(fromHeader || process.env.EMAIL_USER || '').trim()
+  };
+};
+
+const sendMail = async ({ from, to, subject, text, html, attachments }) => {
+  const apiKey = process.env.BREVO_API_KEY;
+  if (!apiKey) {
+    throw new Error('Missing BREVO_API_KEY environment variable');
+  }
+
+  const sender = parseFromHeader(from);
+  const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
+  const payload = {
+    sender,
+    to: recipients,
+    subject,
+    textContent: text,
+    htmlContent: html
+  };
+
+  if (Array.isArray(attachments) && attachments.length > 0) {
+    payload.attachment = attachments;
+  }
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      'content-type': 'application/json',
+      accept: 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`Brevo API error (${response.status}): ${errorBody}`);
+  }
+
+  return response.json();
+};
 
 const sendOTPEmail = async (email, otp) => {
   try {
@@ -52,7 +95,7 @@ const sendOTPEmail = async (email, otp) => {
       attachments: brandLogoAttachments()
     };
     
-    await transporter.sendMail(mailOptions);
+    await sendMail(mailOptions);
     console.log(`OTP email sent to ${email}`);
   } catch (error) {
     console.error('Error sending OTP email:', error);
@@ -62,7 +105,7 @@ const sendOTPEmail = async (email, otp) => {
 
 const sendPasswordResetEmail = async (email, resetUrl) => {
   try {
-    await transporter.sendMail({
+    await sendMail({
       from: `Support <${process.env.EMAIL_USER}>`,
       to: email,
       subject: 'Reset your password',
@@ -107,7 +150,7 @@ const sendPaymentReceiptEmail = async (email, receipt) => {
   const receiptNumber = receipt.receiptNumber || 'Not provided by M-Pesa';
 
   try {
-    await transporter.sendMail({
+    await sendMail({
       from: `K-Merce Payments <${process.env.EMAIL_USER}>`,
       to: email,
       subject: `Payment receipt ${receiptNumber} - K-Merce`,
@@ -178,7 +221,7 @@ const sendDeliveryConfirmationEmail = async (email, confirmation) => {
   ).join('');
 
   try {
-    await transporter.sendMail({
+    await sendMail({
       from: `K-Merce Orders <${process.env.EMAIL_USER}>`,
       to: email,
       subject: 'Your K-Merce order has been delivered',
@@ -235,7 +278,7 @@ const sendVendorDailySalesEmail = async (email, summary) => {
   );
 
   try {
-    await transporter.sendMail({
+    await sendMail({
       from: `K-Merce Sales <${process.env.EMAIL_USER}>`,
       to: email,
       subject: `Daily sales and stock summary - ${summary.dateLabel}`,
