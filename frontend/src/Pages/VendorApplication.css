@@ -6,7 +6,7 @@
 .vendor-application-overlay *,
 .vendor-application-overlay *::before,
 .vendor-application-overlay *::after {
-  font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  font-family: var(--app-font-family) !important;
   box-sizing: border-box;
 }
 

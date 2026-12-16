@@ -203,7 +203,7 @@ export default function LandingPage() {
     .flashy-background,
     .flashy-background * {
       box-sizing: border-box;
-      font-family: Inter, "Aptos", "Segoe UI", ui-sans-serif, system-ui, sans-serif !important;
+      font-family: var(--app-font-family) !important;
     }
     .flashy-background {
       --landing-ink: #1d3129;

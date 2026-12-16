@@ -1177,17 +1177,126 @@
 
 @media (max-width: 700px) {
   .marketplace-header {
-    flex-wrap: wrap;
+    min-height: 68px;
+    flex-wrap: nowrap;
+    gap: 8px;
     padding-block: 10px;
   }
 
+  .marketplace-brand {
+    flex: 0 0 auto;
+  }
+
+  .marketplace-brand img {
+    width: 48px;
+    height: 44px;
+  }
+
   .marketplace-header nav {
-    flex-wrap: wrap;
+    flex: 1;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .marketplace-header nav > a,
+  .marketplace-auth-actions button {
+    padding: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .marketplace-auth-actions {
+    gap: 4px;
   }
 
   .marketplace-intro {
     flex-direction: column;
     align-items: flex-start;
+    gap: 16px;
+    margin: 18px 0 16px;
+    padding: 22px 18px;
+  }
+
+  .marketplace-intro h1 {
+    font-size: clamp(28px, 7vw, 34px);
+  }
+
+  .marketplace-intro p {
+    font-size: 14px;
+  }
+
+  .marketplace-vendor-apply {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .marketplace-toolbar {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .marketplace-search input,
+  .marketplace-category select {
+    min-height: 44px;
+  }
+
+  .marketplace-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .marketplace-results {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .marketplace-cart {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .marketplace-product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 450px) {
+  .marketplace-product-image,
+  .marketplace-product-placeholder {
+    height: 180px;
+  }
+
+  .marketplace-page .marketplace-chat-toggle {
+    min-height: 44px;
+    gap: 7px;
+    padding-inline: 16px;
+    font-size: 12px;
+  }
+
+  .marketplace-product-content {
+    padding: 16px;
+  }
+
+  .marketplace-store-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .marketplace-header {
+    gap: 6px;
+  }
+
+  .marketplace-brand img {
+    width: 44px;
+  }
+
+  .marketplace-header nav > a,
+  .marketplace-auth-actions button {
+    padding-inline: 6px;
+    font-size: 10px;
   }
 }

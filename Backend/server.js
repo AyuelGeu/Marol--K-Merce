@@ -6,17 +6,13 @@ const path = require('path');
 const jwt = require('jsonwebtoken'); // Required for JWT verification
 
 // --- Additional Imports for Social Login ---
-const axios = require('axios');
-const cookieParser = require('cookie-parser');
 
 // --- Passport and Session Imports ---
 const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
-const FacebookStrategy = require('passport-facebook').Strategy;
 const OpenAI = require('openai');
-const crypto = require('crypto');
-const { getRequiredSecret, tokensMatch } = require('./utils/security');
+const { getRequiredSecret } = require('./utils/security');
 
 // Import the updated Staff model
 const Staff = require('./models/Users');
@@ -47,7 +43,6 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser()); // Added for TikTok CSRF state token
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/api/mpesa', mpesaRoutes); // M-Pesa routes
 
@@ -223,36 +218,6 @@ passport.use(new GoogleStrategy({
     }
 ));
 
-// --- Facebook OAuth Strategy Configuration ---
-passport.use(new FacebookStrategy({
-        clientID: process.env.FACEBOOK_APP_ID,
-        clientSecret: process.env.FACEBOOK_APP_SECRET,
-        callbackURL: process.env.FACEBOOK_CALLBACK_URL,
-        profileFields: ['id', 'displayName', 'emails']
-    },
-    async(accessToken, refreshToken, profile, done) => {
-        try {
-            let existingStaff = await Staff.findOne({ facebookId: profile.id });
-
-            if (existingStaff) {
-                return done(null, existingStaff);
-            } else {
-                const newStaff = await new Staff({
-                    facebookId: profile.id,
-                    email: profile.emails && profile.emails.length > 0 ? profile.emails[0].value : '',
-                    name: profile.displayName,
-                    isVerified: true
-                }).save();
-
-                return done(null, newStaff);
-            }
-        } catch (error) {
-            console.error("Error during Facebook Authentication:", error);
-            return done(error, null);
-        }
-    }
-));
-
 // Serialize user ID into the session
 passport.serializeUser((user, done) => done(null, user.id));
 
@@ -354,98 +319,6 @@ app.get('/auth/google/callback',
         });
     }
 );
-
-// --- Facebook OAuth Routes ---
-app.get('/auth/facebook', passport.authenticate('facebook', { scope: ['email'] }));
-
-app.get('/auth/facebook/callback',
-    passport.authenticate('facebook', { failureRedirect: `${process.env.FRONTEND_URL}/login` }),
-    (req, res) => {
-        req.session.userId = req.user._id.toString();
-        res.redirect(`${process.env.FRONTEND_URL}/dashboard`);
-    }
-);
-
-// --- TikTok OAuth Routes (Manual Implementation via Session) ---
-app.get('/auth/tiktok', (req, res) => {
-    const csrfState = crypto.randomBytes(32).toString('hex');
-    res.cookie('csrfState', csrfState, {
-        maxAge: 10 * 60 * 1000,
-        httpOnly: true,
-        secure: secureSessionCookie,
-        sameSite: 'lax',
-        path: '/auth/tiktok/callback'
-    });
-
-    const authorizeUrl = new URL('https://www.tiktok.com/v2/auth/authorize/');
-    authorizeUrl.searchParams.set('client_key', process.env.TIKTOK_CLIENT_KEY || '');
-    authorizeUrl.searchParams.set('scope', 'user.info.basic');
-    authorizeUrl.searchParams.set('response_type', 'code');
-    authorizeUrl.searchParams.set('redirect_uri', `${process.env.BACKEND_URL}/auth/tiktok/callback`);
-    authorizeUrl.searchParams.set('state', csrfState);
-    res.redirect(authorizeUrl.toString());
-});
-
-app.get('/auth/tiktok/callback', async(req, res) => {
-    const { code } = req.query;
-    const state = req.query.state;
-    const csrfState = req.cookies?.csrfState;
-    res.clearCookie('csrfState', {
-        httpOnly: true,
-        secure: secureSessionCookie,
-        sameSite: 'lax',
-        path: '/auth/tiktok/callback'
-    });
-
-    if (!tokensMatch(state, csrfState)) {
-        return res.status(400).send('Invalid or expired OAuth state.');
-    }
-    if (typeof code !== 'string' || !code) {
-        return res.status(400).send('TikTok authorization did not return a code.');
-    }
-
-    try {
-        // Exchange authorization code for token
-        const tokenResponse = await axios.post('https://open.tiktokapis.com/v2/oauth/token/', {
-            client_key: process.env.TIKTOK_CLIENT_KEY,
-            client_secret: process.env.TIKTOK_CLIENT_SECRET,
-            code: code,
-            grant_type: 'authorization_code',
-            redirect_uri: `${process.env.BACKEND_URL}/auth/tiktok/callback`
-        }, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-
-        const accessToken = tokenResponse.data.access_token;
-
-        // Fetch User Profile Data
-        const userResponse = await axios.get('https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name', {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-        });
-
-        const tiktokUser = userResponse.data.data.user;
-
-        // Check if user exists or save to MongoDB
-        let existingStaff = await Staff.findOne({ tiktokId: tiktokUser.open_id });
-
-        if (!existingStaff) {
-            existingStaff = await new Staff({
-                tiktokId: tiktokUser.open_id,
-                name: tiktokUser.display_name,
-                isVerified: true
-            }).save();
-        }
-
-        // Establish passport session login manually for TikTok
-        req.login(existingStaff, (err) => {
-            if (err) throw err;
-            req.session.userId = existingStaff._id.toString();
-            res.redirect(`${process.env.FRONTEND_URL}/dashboard`);
-        });
-
-    } catch (error) {
-        console.error("TikTok Auth Error:", error);
-        res.redirect(`${process.env.FRONTEND_URL}/login`);
-    }
-});
 
 // Basic health check route
 app.get('/', (req, res) => {
