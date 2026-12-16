@@ -90,7 +90,7 @@ const getOpenRouterClient = () => {
             apiKey: process.env.OPENROUTER_API_KEY,
             baseURL: 'https://openrouter.ai/api/v1',
             defaultHeaders: {
-                'HTTP-Referer': process.env.BACKEND_URL || 'http://localhost:5000',
+                'HTTP-Referer': process.env.BACKEND_URL,
                 'X-OpenRouter-Title': 'K-Merce Marketplace Assistant'
             }
         });
