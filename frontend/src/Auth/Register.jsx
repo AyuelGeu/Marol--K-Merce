@@ -51,7 +51,7 @@ export default function Register({ isModal = false, onClose }) {
 
     setIsLoading(true);
     try {
-      await axios.post(`${BACKEND_URL}/api/auth/register`, {
+      await axios.post(`${BACKEND_URL}/register`, {
         name,
         email,
         password,
