@@ -1,3 +1,53 @@
+.app-loading {
+  display: flex;
+  flex: 1;
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-h);
+}
+
+.app-loading__logo-wrap {
+  position: relative;
+  display: grid;
+  width: 104px;
+  height: 104px;
+  place-items: center;
+}
+
+.app-loading__logo {
+  width: 72px;
+  height: 72px;
+}
+
+.app-loading__spinner {
+  position: absolute;
+  inset: 0;
+  border: 3px solid color-mix(in srgb, var(--text-h) 14%, transparent);
+  border-top-color: #2e9655;
+  border-right-color: #7b3fc6;
+  border-radius: 50%;
+  animation: app-loading-spin 0.9s linear infinite;
+}
+
+.app-loading p {
+  margin: 0;
+}
+
+@keyframes app-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading__spinner {
+    animation-duration: 2.5s;
+  }
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;

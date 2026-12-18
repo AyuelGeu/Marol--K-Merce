@@ -100,12 +100,23 @@ function RoleDashboardRedirect() {
   return <Navigate to={getDashboardPath(user.role) || '/unauthorized'} replace />;
 }
 
+function AppLoading() {
+  return (
+    <div className="app-loading" role="status" aria-live="polite">
+      <div className="app-loading__logo-wrap">
+        <img className="app-loading__logo" src="/brand-logo.svg" alt="K-Merce" />
+        <span className="app-loading__spinner" aria-hidden="true" />
+      </div>
+      <p>Loading K-Merce…</p>
+    </div>
+  );
+}
 
 function App() {
   return (
     <Router>
       <InactivityLogout />
-      <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center' }}>Loading…</div>}>
+      <Suspense fallback={<AppLoading />}>
       <Routes>
         {/* Start visitors in the marketplace */}
         <Route path="/" element={<LandingPage />} />
